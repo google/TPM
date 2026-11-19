@@ -16,7 +16,7 @@
 // Note: This could be converted to a macro.
 void ObjectFlush(OBJECT* object)
 {
-    object->attributes.occupied = CLEAR;
+    MemorySet((BYTE*)object, 0, sizeof(OBJECT));
 }
 
 //*** ObjectSetInUse()
@@ -194,8 +194,8 @@ OBJECT* FindEmptyObjectSlot(TPMI_DH_OBJECT* handle  // OUT: (optional)
         {
             if(handle)
                 *handle = i + TRANSIENT_FIRST;
-            // Initialize the object attributes
-            MemorySet(&object->attributes, 0, sizeof(OBJECT_ATTRIBUTES));
+            // Initialize the object
+            ObjectFlush(object);
             object->hierarchy = TPM_RH_NULL;
             return object;
         }
@@ -610,8 +610,8 @@ BOOL FlushObject(TPMI_DH_OBJECT handle  // IN: handle to be freed
     UINT32 index = handle - TRANSIENT_FIRST;
     // checks for underflow due to unsigned math
     pAssert_BOOL(index < MAX_LOADED_OBJECTS);
-    // Clear all the object attributes
-    MemorySet((BYTE*)&(s_objects[index].attributes), 0, sizeof(OBJECT_ATTRIBUTES));
+    // Clear the entire object slot
+    ObjectFlush(&s_objects[index]);
     return TRUE;
 }
 
@@ -632,15 +632,15 @@ void ObjectFlushHierarchy(TPMI_RH_HIERARCHY hierarchy  // IN: hierarchy to be fl
             {
                 case TPM_RH_PLATFORM:
                     if(s_objects[i].attributes.ppsHierarchy == SET)
-                        s_objects[i].attributes.occupied = FALSE;
+                        ObjectFlush(&s_objects[i]);
                     break;
                 case TPM_RH_OWNER:
                     if(s_objects[i].attributes.spsHierarchy == SET)
-                        s_objects[i].attributes.occupied = FALSE;
+                        ObjectFlush(&s_objects[i]);
                     break;
                 case TPM_RH_ENDORSEMENT:
                     if(s_objects[i].attributes.epsHierarchy == SET)
-                        s_objects[i].attributes.occupied = FALSE;
+                        ObjectFlush(&s_objects[i]);
                     break;
                 default:
                     FAIL(FATAL_ERROR_INTERNAL);
